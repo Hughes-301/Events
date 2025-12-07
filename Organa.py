@@ -97,20 +97,25 @@ def local_css():
 local_css()
 
 # ---------- SECRETS ----------
+# ---------- SECRETS ----------
 def load_secrets():
     out = {}
-    try:
-        out['smtp_server'] = st.secrets["email"]["smtp_server"]
-        out['smtp_port'] = int(st.secrets["email"]["smtp_port"])
-        out['smtp_user'] = st.secrets["email"]["smtp_user"]
-        out['smtp_password'] = st.secrets["email"]["smtp_password"]
-        out['admin_email'] = st.secrets["email"].get("admin_email", DEFAULT_ADMIN_RECIPIENT)
-    except Exception:
-        out['smtp_server'] = None
-        out['smtp_port'] = None
-        out['smtp_user'] = None
-        out['smtp_password'] = None
-        out['admin_email'] = DEFAULT_ADMIN_RECIPIENT
+    # ------------------------------------------------------------------
+    # ENTER YOUR GMAIL DETAILS DIRECTLY BELOW
+    # ------------------------------------------------------------------
+    out['smtp_server'] = "smtp.gmail.com"
+    out['smtp_port'] = 587
+    
+    # 1. Your Gmail Address (The one sending the emails)
+    out['smtp_user'] = "officeoftheorganisingdepartmen@gmail.com"
+    
+    # 2. Your Gmail App Password (The 16-character code)
+    out['smtp_password'] = "bvxl cbur fkbw vchx" 
+    
+    # 3. Who receives the Excel reports? (The Admin)
+    # We set this to the same email, but you can change it if you want the report sent elsewhere.
+    out['admin_email'] = "officeoftheorganisingdepartmen@gmail.com" 
+    
     return out
 
 SECRETS = load_secrets()
@@ -255,7 +260,7 @@ def send_email(to_email, subject, html_body, attachments=None, inline_images=Non
         if attachments:
             for fn, b in attachments:
                 msg.add_attachment(b, maintype="application", subtype="octet-stream", filename=fn)
-        server = smtplib.SMTP(SECRETS["smtp_server"], SECRETS["smtp_port"], timeout=20)
+        server = smtplib.SMTP(SECRETS["smtp_server"], SECRETS["smtp_port"], timeout=60)
         server.starttls()
         server.login(SECRETS["smtp_user"], SECRETS["smtp_password"])
         server.send_message(msg)
@@ -416,9 +421,8 @@ elif nav == "Attendee Portal":
                     # Success Message
                     st.balloons()
                     st.success(f"✅ Registration Successful! Your ID: {reg_id}")
-                    st.info("We have sent a confirmation receipt to your email.")
-
-                    # Email Logic
+                    
+                    # --- 1. Prepare Email Content ---
                     inline_images = None
                     if st.session_state.get("logo_bytes"):
                         cid = "logo1"
@@ -446,9 +450,17 @@ elif nav == "Attendee Portal":
                       </div>
                     </body></html>
                     """
-                    send_email(email, f"Ticket: {selected_event['title']}", attendee_html, inline_images=inline_images)
+                    
+                    # --- 2. Send Email & Check for Errors ---
+                    email_success, email_msg = send_email(email, f"Ticket: {selected_event['title']}", attendee_html, inline_images=inline_images)
+                    
+                    if email_success:
+                        st.info(f"✅ A confirmation receipt has been sent to {email}.")
+                    else:
+                        st.warning("⚠️ Registration was saved, but the email could not be sent.")
+                        st.error(f"Error details: {email_msg}")
 
-                    # Admin Threshold Logic
+                    # --- 3. Admin Threshold Logic ---
                     threshold = int(selected_event.get("admin_report_threshold", 0) or 0)
                     if threshold > 0 and len(df_after) % threshold == 0:
                         excel_bytes = df_to_excel_bytes(df_after)
